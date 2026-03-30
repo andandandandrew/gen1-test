@@ -1,0 +1,58 @@
+{
+  "components": {
+    "Button": {
+      "figmaComponentName": "Button",
+      "codePath": "src/design-system/components/Button",
+      "figmaNodeId": "1259:9171",
+      "lastSyncedAt": "2026-03-30T21:45:00Z",
+      "parityScore": 92,
+      "syncedBy": "add-component",
+      "status": "synced"
+    }
+  },
+  "tokens": {
+    "color": {
+      "figmaCollection": "color",
+      "sourceFile": "src/design-system/tokens/source/figma-var-collection.json",
+      "nativeOutput": "src/design-system/tokens/build/native/design-tokens.ts",
+      "lastSyncedAt": "2026-03-30T21:37:00Z",
+      "status": "synced"
+    },
+    "sizes": {
+      "figmaCollection": "sizes",
+      "sourceFile": "src/design-system/tokens/source/figma-var-collection.json",
+      "nativeOutput": "src/design-system/tokens/build/native/design-tokens.ts",
+      "lastSyncedAt": "2026-03-30T21:37:00Z",
+      "status": "synced"
+    },
+    "typography": {
+      "figmaCollection": "typography",
+      "sourceFile": "src/design-system/tokens/source/figma-var-collection.json",
+      "nativeOutput": "src/design-system/tokens/build/native/design-tokens.ts",
+      "lastSyncedAt": "2026-03-30T21:37:00Z",
+      "status": "synced"
+    },
+    "color-root": {
+      "figmaCollection": "color-root",
+      "sourceFile": "src/design-system/tokens/source/figma-var-collection.json",
+      "nativeOutput": "src/design-system/tokens/build/native/design-tokens.ts",
+      "lastSyncedAt": "2026-03-30T21:37:00Z",
+      "status": "synced"
+    }
+  },
+  "styles": {
+    "typography": {
+      "nativeFile": "src/design-system/styles/typography/typography.ts",
+      "status": "synced"
+    },
+    "effects": {
+      "nativeFile": "src/design-system/styles/effects/shadows.ts",
+      "status": "synced"
+    },
+    "fonts": {
+      "nativeFile": "src/design-system/styles/fonts/fonts.ts",
+      "status": "synced"
+    }
+  },
+  "lastUpdated": "2026-03-30T21:45:00Z"
+}
