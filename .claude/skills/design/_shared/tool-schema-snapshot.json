@@ -1,0 +1,549 @@
+{
+  "version": 1,
+  "createdAt": "2026-03-25T00:00:00Z",
+  "updatedAt": "2026-03-25T00:00:00Z",
+  "serverVersions": {
+    "figma-console-mcp": "1.19.0",
+    "claude_ai_Figma": "2.0.2"
+  },
+  "servers": {
+    "figma-console": {
+      "tools": {
+        "figma_get_console_logs": {
+          "description": "Retrieve console logs from Figma Desktop. FOR PLUGIN DEVELOPERS: This works immediately - no navigation needed! Just check logs, run your plugin in Figma Desktop, check logs again. All plugin logs ([Main], [Swapper], etc.) appear instantly.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "count": { "default": 100, "description": "Number of recent logs to retrieve", "type": "number" },
+              "level": { "default": "all", "description": "Filter by log level", "enum": ["log", "info", "warn", "error", "debug", "all"], "type": "string" },
+              "since": { "description": "Only logs after this timestamp (Unix ms)", "type": "number" }
+            },
+            "type": "object"
+          }
+        },
+        "figma_take_screenshot": {
+          "description": "Export an image of the current Figma page or specific node via REST API. Returns an image URL (valid 30 days). Use for visual validation after design changes — check alignment, spacing, proportions. Pass nodeId to target specific elements. For components, prefer figma_get_component_image.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "format": { "default": "png", "description": "Image format (default: png)", "enum": ["png", "jpg", "svg", "pdf"], "type": "string" },
+              "nodeId": { "description": "Optional node ID to screenshot. If not provided, uses the currently viewed page/frame from the browser URL.", "type": "string" },
+              "scale": { "default": 2, "description": "Image scale factor (0.01-4, default: 2 for high quality)", "maximum": 4, "minimum": 0.01, "type": "number" }
+            },
+            "type": "object"
+          }
+        },
+        "figma_reload_plugin": {
+          "description": "Reload the current Figma page/plugin to test code changes. Optionally clears console logs before reload. Use when user says: 'reload plugin', 'refresh page', 'restart plugin', 'test my changes'. Returns reload confirmation and current URL. Best for rapid iteration during plugin development.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "clearConsole": { "default": true, "description": "Clear console logs before reload", "type": "boolean" }
+            },
+            "type": "object"
+          }
+        },
+        "figma_navigate": {
+          "description": "Navigate browser to a Figma URL and start console monitoring. ALWAYS use this first when starting a new debugging session or switching files. Initializes browser connection and begins capturing console logs. Use when user provides a Figma URL or says: 'open this file', 'debug this design', 'switch to'. Returns navigation status and current URL. If the file is already open in a tab, switches to it without reloading.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "url": { "description": "Figma URL to navigate to (e.g., https://www.figma.com/design/abc123)", "format": "uri", "type": "string" }
+            },
+            "required": ["url"],
+            "type": "object"
+          }
+        },
+        "figma_get_status": {
+          "description": "Check connection status to Figma Desktop. Reports transport status and connection health via the Desktop Bridge plugin (WebSocket transport).",
+          "parameters": { "type": "object" }
+        },
+        "figma_reconnect": {
+          "description": "Force a complete reconnection to Figma Desktop. Use when connection seems stale or after switching files.",
+          "parameters": { "type": "object" }
+        },
+        "figma_get_selection": {
+          "description": "Get the currently selected nodes in Figma. Returns node IDs, names, types, and dimensions. WebSocket-only — requires Desktop Bridge plugin. Use this to understand what the user is pointing at instead of asking them to describe it.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "verbose": { "default": false, "description": "If true, fetches additional details (fills, strokes, styles) for each selected node via figma_execute", "type": "boolean" }
+            },
+            "type": "object"
+          }
+        },
+        "figma_get_design_changes": {
+          "description": "Get recent document changes detected in Figma. Returns buffered change events including which nodes changed, whether styles were modified, and change counts. WebSocket-only — events are captured via Desktop Bridge plugin. Use this to understand what changed since you last checked.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "clear": { "default": false, "description": "Clear the change buffer after reading. Set to true for polling workflows.", "type": "boolean" },
+              "count": { "description": "Maximum number of change events to return (chronological order, oldest to newest; returns the last N events)", "type": "number" },
+              "since": { "description": "Only return changes after this Unix timestamp (ms). Useful for incremental polling.", "type": "number" }
+            },
+            "type": "object"
+          }
+        },
+        "figma_list_open_files": {
+          "description": "List all Figma files currently connected via the Desktop Bridge plugin. Shows which files have the plugin open and which one is the active target for tool calls. Use figma_navigate to switch between files. WebSocket multi-client mode — each file with the Desktop Bridge plugin maintains its own connection.",
+          "parameters": { "type": "object" }
+        },
+        "figma_execute": {
+          "description": "Execute arbitrary JavaScript in Figma's plugin context with full access to the figma API. Use for complex operations not covered by other tools. Requires Desktop Bridge plugin. CAUTION: Can modify your document.\n\n**COMPONENT INSTANCES:** For instances (node.type === 'INSTANCE'), use figma_set_instance_properties — direct text editing FAILS SILENTLY. Check instance.componentProperties for available props (may have #nodeId suffixes).\n\n**RESULT ANALYSIS:** Check resultAnalysis.warning for silent failures (empty arrays, null returns).\n\n**VALIDATION:** After creating/modifying visuals: screenshot with figma_capture_screenshot, check alignment/spacing/proportions, iterate up to 3x.\n\n**PLACEMENT:** Always create components inside a Section or Frame, never on blank canvas. Use parent.insertChild(0, bg) for z-ordering backgrounds behind content.\n\n**HOUSEKEEPING (MANDATORY):**\nBefore creating: screenshot the target page to see existing content and find clear space.\nWhen creating: place inside a named Section, positioned BELOW or AWAY from existing content. Never overlap.\nAfter creating: screenshot to verify clean placement and no overlaps.\nOn failure/retry: DELETE any partial artifacts (empty frames, orphaned layers, blank pages) before retrying. Use node.remove() to clean up.\nPages: NEVER create a new page if one with that name already exists — use the existing one. If you created a blank page during a failed attempt, delete it.\nLayers: If your code creates helper frames, placeholder nodes, or intermediate layers that aren't part of the final result, remove them.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "code": { "description": "JavaScript code to execute. Has access to the 'figma' global object. Example: 'const rect = figma.createRectangle(); rect.resize(100, 100); return { id: rect.id };'", "type": "string" },
+              "timeout": { "default": 5000, "description": "Execution timeout in milliseconds (default: 5000, max: 30000)", "type": "number" }
+            },
+            "required": ["code"],
+            "type": "object"
+          }
+        },
+        "figma_create_variable": {
+          "description": "Create a single Figma variable. For multiple variables, use figma_batch_create_variables instead (10-50x faster). Use figma_get_variables first to get collection IDs. Supports COLOR, FLOAT, STRING, BOOLEAN. Requires Desktop Bridge plugin.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "collectionId": { "description": "The collection ID to create the variable in (e.g., 'VariableCollectionId:123:456'). Get this from figma_get_variables.", "type": "string" },
+              "description": { "description": "Optional description for the variable", "type": "string" },
+              "name": { "description": "Name for the new variable (e.g., 'primary-blue')", "type": "string" },
+              "resolvedType": { "description": "The variable type: COLOR, FLOAT, STRING, or BOOLEAN", "enum": ["COLOR", "FLOAT", "STRING", "BOOLEAN"], "type": "string" },
+              "valuesByMode": { "additionalProperties": { "type": ["string", "number", "boolean"] }, "description": "Optional initial values by mode ID. Example: { '1:0': '#FF0000', '1:1': '#0000FF' }", "type": "object" }
+            },
+            "required": ["name", "collectionId", "resolvedType"],
+            "type": "object"
+          }
+        },
+        "figma_delete_variable": {
+          "description": "Delete a Figma variable. WARNING: This is a destructive operation that cannot be undone (except with Figma's undo). Use figma_get_variables first to get variable IDs. Requires the Desktop Bridge plugin to be running.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "variableId": { "description": "The variable ID to delete (e.g., 'VariableID:123:456'). Get this from figma_get_variables.", "type": "string" }
+            },
+            "required": ["variableId"],
+            "type": "object"
+          }
+        },
+        "figma_delete_variable_collection": {
+          "description": "Delete a Figma variable collection and ALL its variables. WARNING: This is a destructive operation that deletes all variables in the collection and cannot be undone (except with Figma's undo). Requires the Desktop Bridge plugin to be running.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "collectionId": { "description": "The collection ID to delete (e.g., 'VariableCollectionId:123:456'). Get this from figma_get_variables.", "type": "string" }
+            },
+            "required": ["collectionId"],
+            "type": "object"
+          }
+        },
+        "figma_rename_variable": {
+          "description": "Rename an existing Figma variable. This updates the variable's name while preserving all its values and settings. Requires the Desktop Bridge plugin to be running.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "newName": { "description": "The new name for the variable. Can include slashes for grouping (e.g., 'colors/primary/background').", "type": "string" },
+              "variableId": { "description": "The variable ID to rename (e.g., 'VariableID:123:456'). Get this from figma_get_variables.", "type": "string" }
+            },
+            "required": ["variableId", "newName"],
+            "type": "object"
+          }
+        },
+        "figma_add_mode": {
+          "description": "Add a new mode to an existing Figma variable collection. Modes allow variables to have different values for different contexts (e.g., Light/Dark themes, device sizes). Requires the Desktop Bridge plugin to be running.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "collectionId": { "description": "The collection ID to add the mode to (e.g., 'VariableCollectionId:123:456'). Get this from figma_get_variables.", "type": "string" },
+              "modeName": { "description": "The name for the new mode (e.g., 'Dark', 'Mobile', 'High Contrast').", "type": "string" }
+            },
+            "required": ["collectionId", "modeName"],
+            "type": "object"
+          }
+        },
+        "figma_rename_mode": {
+          "description": "Rename an existing mode in a Figma variable collection. Requires the Desktop Bridge plugin to be running.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "collectionId": { "description": "The collection ID containing the mode (e.g., 'VariableCollectionId:123:456'). Get this from figma_get_variables.", "type": "string" },
+              "modeId": { "description": "The mode ID to rename (e.g., '123:0'). Get this from the collection's modes array in figma_get_variables.", "type": "string" },
+              "newName": { "description": "The new name for the mode (e.g., 'Dark Theme', 'Tablet').", "type": "string" }
+            },
+            "required": ["collectionId", "modeId", "newName"],
+            "type": "object"
+          }
+        },
+        "figma_setup_design_tokens": {
+          "description": "Create a complete design token structure in one operation: collection, modes, and all variables. Ideal for importing CSS custom properties or design tokens into Figma. Requires Desktop Bridge plugin.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "collectionName": { "description": "Name for the token collection (e.g., 'Brand Tokens')", "type": "string" },
+              "modes": { "description": "Mode names (first becomes default). Example: ['Light', 'Dark']", "items": { "type": "string" }, "maxItems": 4, "minItems": 1, "type": "array" },
+              "tokens": {
+                "description": "Token definitions (1-100)",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": { "description": "Optional description", "type": "string" },
+                    "name": { "description": "Token name (e.g., 'color/primary')", "type": "string" },
+                    "resolvedType": { "description": "Token type", "enum": ["COLOR", "FLOAT", "STRING", "BOOLEAN"], "type": "string" },
+                    "values": { "additionalProperties": { "type": ["string", "number", "boolean"] }, "description": "Values keyed by mode NAME (not ID). Example: { 'Light': '#FFFFFF', 'Dark': '#000000' }", "type": "object" }
+                  },
+                  "required": ["name", "resolvedType", "values"],
+                  "type": "object"
+                },
+                "maxItems": 100, "minItems": 1, "type": "array"
+              }
+            },
+            "required": ["collectionName", "modes", "tokens"],
+            "type": "object"
+          }
+        },
+        "figma_instantiate_component": {
+          "description": "Create an instance of a component from the design system — works with BOTH local and published library components.\n\n**For local components:** Pass BOTH componentKey AND nodeId together. Most local/unpublished components require nodeId.\n**For library components:** Pass just the componentKey from figma_get_library_components or figma_search_components (with libraryFileKey). The component will be imported from the published library automatically.\n\n**CRITICAL: Use VARIANT keys, not COMPONENT_SET keys!**\nWhen importing from a published library, use the key of a specific variant (type: \"COMPONENT\"), NOT the parent component set key (type: \"COMPONENT_SET\"). Component set keys will fail with importComponentByKeyAsync. In figma_get_library_components results, look inside the \"variants\" array for individual variant keys.\n\n**Font loading:** Library components may use fonts not loaded in the current file. If instantiation fails with a font error, load the required fonts first via figma_execute before retrying (e.g., `await figma.loadFontAsync({ family: \"Geist\", style: \"Regular\" })`).\n\n**IMPORTANT: Always re-search before instantiating!**\nNodeIds are session-specific and may be stale from previous conversations. ALWAYS search for components at the start of each design session to get current, valid identifiers.\n\n**VISUAL VALIDATION WORKFLOW:**\nAfter instantiating components, use figma_take_screenshot to verify the result looks correct. Check placement, sizing, and visual balance.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "componentKey": { "description": "The component key from search results. Pass this WITH nodeId for automatic fallback.", "type": "string" },
+              "nodeId": { "description": "The node ID from search results. ALWAYS pass this alongside componentKey - most local components need it.", "type": "string" },
+              "overrides": { "additionalProperties": { "type": ["string", "number", "boolean"] }, "description": "Property overrides (e.g., { 'Button Label': 'Click Me' })", "type": "object" },
+              "parentId": { "description": "Parent node ID to append the instance to", "type": "string" },
+              "position": { "additionalProperties": false, "description": "Position on canvas (default: 0, 0)", "properties": { "x": { "type": "number" }, "y": { "type": "number" } }, "required": ["x", "y"], "type": "object" },
+              "variant": { "additionalProperties": { "type": "string" }, "description": "Variant properties to set (e.g., { Type: 'Simple', State: 'Active' })", "type": "object" }
+            },
+            "type": "object"
+          }
+        },
+        "figma_get_library_components": {
+          "description": "Discover published components from a shared/team library file.\n\n**USE THIS when you need to use components from a published design system library** (a different file than the one currently open). This bridges the gap between library discovery and instantiation.\n\n**WORKFLOW:**\n1. Call this tool with the library file's URL or file key\n2. Browse the returned components — results include COMPONENT_SET (with variants array) and standalone COMPONENT types\n3. Use figma_instantiate_component with a VARIANT key (from the variants array inside a COMPONENT_SET result, NOT the component set key itself)\n\n**SEARCH NOTE:** The query filter matches both component names AND descriptions. If you get unexpected results (e.g., \"Accordion\" when searching \"Button\"), verify the result name matches what you need — it may have matched on a description mention.\n\n**MULTI-FILE TIP:** If you need to find a specific component and REST API search returns too many results, you can switch to the library file via figma_navigate, use figma_execute to find the exact component and its variant key, then switch back.\n\n**NOTE:** Requires FIGMA_ACCESS_TOKEN to be set (uses the Figma REST API to read the library file).",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "includeVariants": { "default": false, "description": "Include individual variant components (default: false, only returns component sets)", "type": "boolean" },
+              "libraryFileKey": { "description": "The file key of the library file (e.g., 'abc123'). Either this or libraryFileUrl is required.", "type": "string" },
+              "libraryFileUrl": { "description": "The URL of the library file (e.g., https://www.figma.com/design/abc123/My-Design-System). Either this or libraryFileKey is required.", "type": "string" },
+              "limit": { "default": 25, "description": "Maximum results to return (default: 25, max: 100)", "type": "number" },
+              "offset": { "default": 0, "description": "Offset for pagination", "type": "number" },
+              "query": { "description": "Search query to filter components by name (e.g., 'Button', 'Card'). Leave empty to get all components.", "type": "string" }
+            },
+            "type": "object"
+          }
+        },
+        "figma_set_image_fill": {
+          "description": "Set an image fill on one or more Figma nodes. The imageData parameter accepts EITHER a base64-encoded image string (JPEG/PNG) OR an absolute file path starting with / (e.g. /tmp/photo.jpg). When a file path is provided, the server reads the image from disk — this is preferred for large images since it avoids parameter truncation. The image is decoded in the browser bridge and passed as raw bytes to the Figma plugin. Requires Desktop Bridge plugin.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "imageData": { "description": "Base64-encoded image data OR an absolute file path (starting with /) to a JPEG/PNG file on disk", "type": "string" },
+              "nodeIds": { "description": "Array of node IDs to apply the image fill to", "items": { "type": "string" }, "type": "array" },
+              "scaleMode": { "description": "How the image fills the node (default: FILL)", "enum": ["FILL", "FIT", "CROP", "TILE"], "type": "string" }
+            },
+            "required": ["nodeIds", "imageData"],
+            "type": "object"
+          }
+        },
+        "figma_delete_node": {
+          "description": "Delete a node from the canvas. WARNING: This is a destructive operation (can be undone with Figma's undo).",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "nodeId": { "description": "The node ID to delete", "type": "string" }
+            },
+            "required": ["nodeId"],
+            "type": "object"
+          }
+        },
+        "figma_arrange_component_set": {
+          "description": "Organize a component set with Figma's native purple dashed visualization. Use after creating variants, adding states (hover/disabled/pressed), or when component sets need cleanup.\n\nRecreates the set using figma.combineAsVariants() for proper Figma integration, applies purple dashed border styling, and arranges variants in a labeled grid (columns = last property like State, rows = other properties like Type+Size). Creates a white container with title, row/column labels, and the component set.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "componentSetId": { "description": "Node ID of the component set to arrange. If not provided, will look for a selected component set.", "type": "string" },
+              "componentSetName": { "description": "Name of the component set to find. Used if componentSetId not provided.", "type": "string" },
+              "options": {
+                "additionalProperties": false,
+                "description": "Layout options",
+                "properties": {
+                  "cellPadding": { "default": 20, "description": "Padding inside each cell around the variant (default: 20)", "type": "number" },
+                  "columnProperty": { "description": "Property to use for columns (default: auto-detect last property, usually 'State')", "type": "string" },
+                  "gap": { "default": 24, "description": "Gap between grid cells in pixels (default: 24)", "type": "number" }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "figma_get_variables": {
+          "description": "Extract design tokens and variables from a Figma file with code export support (CSS, Tailwind, TypeScript, Sass). Use when user asks for: design system tokens, variables, color/spacing values, theme data, or code exports. Handles multi-mode variables (Light/Dark themes). NOT for component metadata (use figma_get_component). Supports filtering by collection/mode/name and verbosity control to prevent token exhaustion. Enterprise plan required for Variables API; automatically falls back to Styles API or console-based extraction if unavailable. TIP: For full design system extraction (tokens + components + styles combined), prefer figma_get_design_system_kit instead — it returns everything in one optimized call.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "collection": { "description": "Filter variables by collection name or ID. Case-insensitive substring match. Only applies when format='filtered'. Example: 'Primitives' or 'VariableCollectionId:123'", "type": "string" },
+              "enrich": { "description": "Set to true when user asks for: CSS/Sass/Tailwind exports, code examples, design tokens, usage information, dependencies, or any export format. Adds resolved values, dependency graphs, and usage analysis. Default: false", "type": "boolean" },
+              "export_formats": { "description": "Which code formats to generate examples for.", "items": { "enum": ["css", "sass", "tailwind", "typescript", "json"], "type": "string" }, "type": "array" },
+              "fileUrl": { "description": "Figma file URL. Auto-detected from WebSocket Desktop Bridge connection. Only required if not connected.", "format": "uri", "type": "string" },
+              "format": { "default": "full", "description": "Response format: 'summary' (~2K tokens with overview and names only), 'filtered' (apply collection/name/mode filters), 'full' (complete dataset from cache or fetch). Default: full", "enum": ["summary", "filtered", "full"], "type": "string" },
+              "includePublished": { "default": true, "description": "Include published variables from libraries", "type": "boolean" },
+              "include_dependencies": { "description": "Include variable dependency graph (requires enrich=true)", "type": "boolean" },
+              "include_exports": { "description": "Include export format examples (requires enrich=true)", "type": "boolean" },
+              "include_usage": { "description": "Include usage in styles and components (requires enrich=true)", "type": "boolean" },
+              "mode": { "description": "Filter variables by mode name or ID. Only applies when format='filtered'. Example: 'Light' or 'Dark'", "type": "string" },
+              "namePattern": { "description": "Filter variables by name using regex pattern or substring. Case-insensitive. Only applies when format='filtered'. Example: 'color/brand' or '^typography'", "type": "string" },
+              "page": { "default": 1, "description": "Page number for paginated results (1-based).", "minimum": 1, "type": "integer" },
+              "pageSize": { "default": 50, "description": "Number of variables per page (1-100). Default: 50.", "maximum": 100, "minimum": 1, "type": "integer" },
+              "parseFromConsole": { "default": false, "description": "Parse variables from console logs after user has executed the snippet. This is STEP 2 of the two-call workflow. Default: false.", "type": "boolean" },
+              "refreshCache": { "default": false, "description": "Force refresh cache by fetching fresh data from Figma. Default: false", "type": "boolean" },
+              "resolveAliases": { "default": false, "description": "Automatically resolve variable aliases to their final values (hex colors, numbers, etc.). Default: false.", "type": "boolean" },
+              "returnAsLinks": { "default": false, "description": "Return variables as resource_link references instead of full data. Drastically reduces payload size. Default: false", "type": "boolean" },
+              "useConsoleFallback": { "default": true, "description": "Enable automatic fallback to console-based extraction when REST API returns 403. Default: true.", "type": "boolean" },
+              "verbosity": { "default": "standard", "description": "Controls payload size: 'inventory', 'summary', 'standard', 'full'. Default: standard", "enum": ["inventory", "summary", "standard", "full"], "type": "string" }
+            },
+            "type": "object"
+          }
+        },
+        "figma_get_component": {
+          "description": "Get a SINGLE component's metadata or reconstruction specification. Two export formats: (1) 'metadata' (default) - comprehensive documentation with properties, variants, and design tokens for style guides and references, (2) 'reconstruction' - node tree specification compatible with Figma Component Reconstructor plugin for programmatic component creation.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "enrich": { "description": "Set to true when user asks for: design token coverage, hardcoded value analysis, or component quality metrics. Default: false.", "type": "boolean" },
+              "fileUrl": { "description": "Figma file URL. Auto-detected from WebSocket Desktop Bridge connection.", "format": "uri", "type": "string" },
+              "format": { "default": "metadata", "description": "Export format: 'metadata' (default) or 'reconstruction'", "enum": ["metadata", "reconstruction"], "type": "string" },
+              "nodeId": { "description": "Component node ID (e.g., '123:456')", "type": "string" }
+            },
+            "required": ["nodeId"],
+            "type": "object"
+          }
+        },
+        "figma_get_styles": {
+          "description": "Get all styles (color, text, effects, grids) from a Figma file with optional code exports. Use when user asks for: text styles, color palette, design system styles, typography, or style documentation. Returns organized style definitions with resolved values. NOT for design tokens/variables (use figma_get_variables). Set enrich=true for CSS/Tailwind/Sass code examples. Supports verbosity control to manage payload size.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "enrich": { "description": "Set to true for CSS/Sass/Tailwind code exports. Default: false", "type": "boolean" },
+              "export_formats": { "description": "Which code formats to generate examples for.", "items": { "enum": ["css", "sass", "tailwind", "typescript", "json"], "type": "string" }, "type": "array" },
+              "fileUrl": { "description": "Figma file URL. Auto-detected from WebSocket.", "format": "uri", "type": "string" },
+              "include_exports": { "description": "Include export format examples (requires enrich=true)", "type": "boolean" },
+              "include_usage": { "description": "Include component usage information (requires enrich=true)", "type": "boolean" },
+              "verbosity": { "default": "standard", "description": "Controls payload size: 'summary', 'standard', 'full'. Default: standard", "enum": ["summary", "standard", "full"], "type": "string" }
+            },
+            "type": "object"
+          }
+        },
+        "figma_capture_screenshot": {
+          "description": "Capture a screenshot of a node using the plugin's exportAsync API. IMPORTANT: This tool captures the CURRENT state from the plugin runtime (not cloud state like REST API), making it reliable for validating changes immediately after making them. Use this instead of figma_get_component_image when you need to verify that changes were applied correctly. Requires Desktop Bridge connection (Figma Desktop with plugin running).",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "format": { "default": "PNG", "description": "Image format (default: PNG)", "enum": ["PNG", "JPG", "SVG"], "type": "string" },
+              "nodeId": { "description": "ID of the node to capture (e.g., '1:234'). If not provided, captures the current page.", "type": "string" },
+              "scale": { "default": 2, "description": "Scale factor (default: 2 for 2x resolution)", "maximum": 4, "minimum": 0.5, "type": "number" }
+            },
+            "type": "object"
+          }
+        },
+        "figma_check_design_parity": {
+          "description": "Compare a Figma component's design specs against code-side data to find discrepancies. Returns a parity score, categorized discrepancies, and actionable fix items for both design-side (Figma tool calls) and code-side (file edits). Read the component source code first, then pass the data in codeSpec.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "canonicalSource": { "default": "design", "description": "Which source is the canonical truth. Fixes will target the other side. Default: 'design'", "enum": ["design", "code"], "type": "string" },
+              "codeSpec": {
+                "additionalProperties": false,
+                "description": "Structured code-side component data.",
+                "properties": {
+                  "accessibility": { "additionalProperties": false, "properties": { "ariaLabel": { "type": "string" }, "ariaRequired": { "type": "boolean" }, "contrastRatio": { "type": "number" }, "focusVisible": { "type": "boolean" }, "keyboardInteractions": { "items": { "type": "string" }, "type": "array" }, "role": { "type": "string" } }, "type": "object" },
+                  "componentAPI": { "additionalProperties": false, "properties": { "events": { "items": { "type": "string" }, "type": "array" }, "props": { "items": { "additionalProperties": false, "properties": { "defaultValue": { "type": ["string", "number", "boolean"] }, "description": { "type": "string" }, "name": { "type": "string" }, "required": { "type": "boolean" }, "type": { "type": "string" }, "values": { "items": { "type": "string" }, "type": "array" } }, "required": ["name", "type"], "type": "object" }, "type": "array" }, "slots": { "items": { "type": "string" }, "type": "array" } }, "type": "object" },
+                  "filePath": { "description": "Path to the component source file", "type": "string" },
+                  "metadata": { "additionalProperties": false, "properties": { "description": { "type": "string" }, "name": { "type": "string" }, "status": { "type": "string" }, "tags": { "items": { "type": "string" }, "type": "array" }, "version": { "type": "string" } }, "type": "object" },
+                  "spacing": { "additionalProperties": false, "properties": { "gap": { "type": "number" }, "height": { "type": ["number", "string"] }, "layoutDirection": { "enum": ["horizontal", "vertical"], "type": "string" }, "maxHeight": { "type": "number" }, "maxWidth": { "type": "number" }, "minHeight": { "type": "number" }, "minWidth": { "type": "number" }, "paddingBottom": { "type": "number" }, "paddingLeft": { "type": "number" }, "paddingRight": { "type": "number" }, "paddingTop": { "type": "number" }, "width": { "type": ["number", "string"] } }, "type": "object" },
+                  "tokens": { "additionalProperties": false, "properties": { "hardcodedValues": { "items": { "additionalProperties": false, "properties": { "property": { "type": "string" }, "value": { "type": ["string", "number"] } }, "required": ["property", "value"], "type": "object" }, "type": "array" }, "tokenPrefix": { "type": "string" }, "usedTokens": { "items": { "type": "string" }, "type": "array" } }, "type": "object" },
+                  "typography": { "additionalProperties": false, "properties": { "fontFamily": { "type": "string" }, "fontSize": { "type": "number" }, "fontWeight": { "type": ["number", "string"] }, "letterSpacing": { "type": "number" }, "lineHeight": { "type": ["number", "string"] }, "textAlign": { "type": "string" }, "textDecoration": { "type": "string" }, "textTransform": { "type": "string" } }, "type": "object" },
+                  "visual": { "additionalProperties": false, "properties": { "backgroundColor": { "type": "string" }, "borderColor": { "type": "string" }, "borderRadius": { "type": ["number", "string"] }, "borderWidth": { "type": "number" }, "effects": { "items": { "additionalProperties": false, "properties": { "blur": { "type": "number" }, "color": { "type": "string" }, "offset": { "additionalProperties": false, "properties": { "x": { "type": "number" }, "y": { "type": "number" } }, "required": ["x", "y"], "type": "object" }, "type": { "type": "string" } }, "required": ["type"], "type": "object" }, "type": "array" }, "fills": { "items": { "additionalProperties": false, "properties": { "color": { "type": "string" }, "opacity": { "type": "number" } }, "type": "object" }, "type": "array" }, "opacity": { "type": "number" }, "strokes": { "items": { "additionalProperties": false, "properties": { "color": { "type": "string" }, "width": { "type": "number" } }, "type": "object" }, "type": "array" } }, "type": "object" }
+                },
+                "type": "object"
+              },
+              "enrich": { "default": true, "description": "Enable token coverage and enrichment analysis. Default: true", "type": "boolean" },
+              "fileUrl": { "description": "Figma file URL. Uses current URL if omitted.", "format": "uri", "type": "string" },
+              "nodeId": { "description": "Component node ID (e.g., '695:313')", "type": "string" }
+            },
+            "required": ["nodeId", "codeSpec"],
+            "type": "object"
+          }
+        },
+        "figma_generate_component_doc": {
+          "description": "Generate AI-complete component documentation from a Figma component. Produces structured markdown with anatomy, per-variant color tokens, typography, content guidelines, design annotations, icon mapping, spacing tokens, and design-code parity analysis.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "codeInfo": { "additionalProperties": false, "description": "Code-side documentation info.", "properties": { "baseComponent": { "additionalProperties": false, "properties": { "description": { "type": "string" }, "name": { "type": "string" }, "url": { "type": "string" } }, "required": ["name"], "type": "object" }, "changelog": { "items": { "additionalProperties": false, "properties": { "changes": { "type": "string" }, "date": { "type": "string" }, "version": { "type": "string" } }, "required": ["version", "date", "changes"], "type": "object" }, "type": "array" }, "events": { "items": { "additionalProperties": false, "properties": { "description": { "type": "string" }, "name": { "type": "string" }, "payload": { "type": "string" } }, "required": ["name"], "type": "object" }, "type": "array" }, "filePath": { "type": "string" }, "importStatement": { "type": "string" }, "packageName": { "type": "string" }, "props": { "items": { "additionalProperties": false, "properties": { "defaultValue": { "type": "string" }, "description": { "type": "string" }, "name": { "type": "string" }, "required": { "type": "boolean" }, "type": { "type": "string" } }, "required": ["name", "type"], "type": "object" }, "type": "array" }, "slots": { "items": { "additionalProperties": false, "properties": { "description": { "type": "string" }, "name": { "type": "string" } }, "required": ["name"], "type": "object" }, "type": "array" }, "sourceFiles": { "items": { "additionalProperties": false, "properties": { "description": { "type": "string" }, "path": { "type": "string" }, "role": { "type": "string" }, "variants": { "type": "number" } }, "required": ["path", "role"], "type": "object" }, "type": "array" }, "subComponents": { "items": { "additionalProperties": false, "properties": { "dataSlot": { "type": "string" }, "description": { "type": "string" }, "element": { "type": "string" }, "name": { "type": "string" }, "props": { "items": { "additionalProperties": false, "properties": { "defaultValue": { "type": "string" }, "description": { "type": "string" }, "name": { "type": "string" }, "required": { "type": "boolean" }, "type": { "type": "string" } }, "required": ["name", "type"], "type": "object" }, "type": "array" } }, "required": ["name"], "type": "object" }, "type": "array" }, "usageExamples": { "items": { "additionalProperties": false, "properties": { "code": { "type": "string" }, "language": { "type": "string" }, "title": { "type": "string" } }, "required": ["title", "code"], "type": "object" }, "type": "array" }, "variantDefinition": { "type": "string" } }, "type": "object" },
+              "enrich": { "default": true, "description": "Enable enrichment for token data", "type": "boolean" },
+              "fileUrl": { "description": "Figma file URL. Uses current URL if omitted.", "format": "uri", "type": "string" },
+              "includeFrontmatter": { "default": true, "description": "Include YAML frontmatter metadata", "type": "boolean" },
+              "nodeId": { "description": "Component node ID (e.g., '695:313')", "type": "string" },
+              "outputPath": { "description": "Suggested output file path", "type": "string" },
+              "sections": { "additionalProperties": false, "properties": { "accessibility": { "default": true, "type": "boolean" }, "anatomy": { "default": true, "type": "boolean" }, "behavior": { "default": false, "type": "boolean" }, "changelog": { "default": true, "type": "boolean" }, "contentGuidelines": { "default": true, "type": "boolean" }, "designAnnotations": { "default": true, "type": "boolean" }, "implementation": { "default": true, "type": "boolean" }, "overview": { "default": true, "type": "boolean" }, "parity": { "default": true, "type": "boolean" }, "relatedComponents": { "default": false, "type": "boolean" }, "statesAndVariants": { "default": true, "type": "boolean" }, "typography": { "default": true, "type": "boolean" }, "visualSpecs": { "default": true, "type": "boolean" } }, "type": "object" },
+              "systemName": { "description": "Design system name for headers", "type": "string" }
+            },
+            "required": ["nodeId"],
+            "type": "object"
+          }
+        },
+        "figma_get_comments": {
+          "description": "Get comments on a Figma file. Returns comment threads with author, message, timestamps, and pinned node locations. Use include_resolved to also see resolved comments.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "as_md": { "default": false, "description": "Return comment message bodies as markdown. Default: false", "type": "boolean" },
+              "fileUrl": { "description": "Figma file URL. Uses current URL if omitted.", "format": "uri", "type": "string" },
+              "include_resolved": { "default": false, "description": "Include resolved comment threads. Default: false", "type": "boolean" }
+            },
+            "type": "object"
+          }
+        },
+        "figma_post_comment": {
+          "description": "Post a comment on a Figma file, optionally pinned to a specific design node. Use after figma_check_design_parity to notify designers of drift when code is the canonical source. Supports replies to existing comment threads.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "fileUrl": { "description": "Figma file URL. Uses current URL if omitted.", "format": "uri", "type": "string" },
+              "message": { "description": "The comment message text.", "type": "string" },
+              "node_id": { "description": "Node ID to pin the comment to (e.g., '695:313').", "type": "string" },
+              "reply_to_comment_id": { "description": "ID of an existing comment to reply to.", "type": "string" },
+              "x": { "description": "X coordinate for comment placement.", "type": "number" },
+              "y": { "description": "Y coordinate for comment placement.", "type": "number" }
+            },
+            "required": ["message"],
+            "type": "object"
+          }
+        },
+        "figma_delete_comment": {
+          "description": "Delete a comment from a Figma file by its comment ID. Use figma_get_comments to find comment IDs first.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "comment_id": { "description": "The ID of the comment to delete.", "type": "string" },
+              "fileUrl": { "description": "Figma file URL. Uses current URL if omitted.", "format": "uri", "type": "string" }
+            },
+            "required": ["comment_id"],
+            "type": "object"
+          }
+        },
+        "figma_get_annotations": {
+          "description": "Read annotations from a Figma node. Annotations are designer-authored specs attached to nodes — they can include notes (plain text or markdown), pinned design properties (fills, width, fontSize, etc.), and category labels.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "depth": { "default": 1, "description": "How many levels deep to traverse when include_children is true (default: 1, max recommended: 5)", "type": "number" },
+              "include_children": { "default": false, "description": "Also read annotations from child nodes.", "type": "boolean" },
+              "nodeId": { "description": "Node ID to read annotations from (e.g., '695:313')", "type": "string" }
+            },
+            "required": ["nodeId"],
+            "type": "object"
+          }
+        },
+        "figma_set_annotations": {
+          "description": "Write or clear annotations on a Figma node. Annotations communicate design specs to developers — use them to document animation timings, easing curves, interaction behaviors, accessibility requirements, and implementation notes.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "annotations": { "description": "Array of annotations to set. Pass an empty array [] to clear all annotations.", "items": { "additionalProperties": false, "properties": { "categoryId": { "description": "Annotation category ID.", "type": "string" }, "label": { "description": "Plain text annotation label", "type": "string" }, "labelMarkdown": { "description": "Rich text annotation label with markdown formatting.", "type": "string" }, "properties": { "description": "Design properties to pin to this annotation", "items": { "additionalProperties": false, "properties": { "type": { "description": "Design property to pin", "enum": ["width", "height", "maxWidth", "minWidth", "maxHeight", "minHeight", "fills", "strokes", "effects", "strokeWeight", "cornerRadius", "textStyleId", "textAlignHorizontal", "fontFamily", "fontStyle", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "itemSpacing", "padding", "layoutMode", "alignItems", "opacity", "mainComponent", "gridRowGap", "gridColumnGap", "gridRowCount", "gridColumnCount", "gridRowAnchorIndex", "gridColumnAnchorIndex", "gridRowSpan", "gridColumnSpan"], "type": "string" } }, "required": ["type"], "type": "object" }, "type": "array" } }, "type": "object" }, "type": "array" },
+              "mode": { "default": "replace", "description": "'replace' (default) overwrites all existing annotations. 'append' adds new annotations while keeping existing ones.", "enum": ["replace", "append"], "type": "string" },
+              "nodeId": { "description": "Node ID to write annotations to (e.g., '695:313')", "type": "string" }
+            },
+            "required": ["nodeId", "annotations"],
+            "type": "object"
+          }
+        },
+        "figma_get_annotation_categories": {
+          "description": "List available annotation categories in the current Figma file.",
+          "parameters": { "type": "object" }
+        },
+        "figma_analyze_component_set": {
+          "description": "Analyze a Figma COMPONENT_SET to extract variant state machine and cross-variant diffs for code generation. Returns: variant axes, CSS pseudo-class mappings, visual diff from default state per variant, and component property definitions mapped to code props.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "nodeId": { "description": "COMPONENT_SET node ID (the parent of all variants, e.g., '214:274')", "type": "string" }
+            },
+            "required": ["nodeId"],
+            "type": "object"
+          }
+        },
+        "figma_list_slides": { "description": "List all slides in the current Figma Slides presentation with their IDs, names, grid positions, and skip status.", "parameters": { "type": "object" } },
+        "figma_create_slide": { "description": "Create a new blank slide in the Figma Slides presentation.", "parameters": { "additionalProperties": false, "properties": { "col": { "description": "Column index in the slide grid (0-based)", "minimum": 0, "type": "integer" }, "row": { "description": "Row index in the slide grid (0-based)", "minimum": 0, "type": "integer" } }, "type": "object" } },
+        "figma_delete_slide": { "description": "Delete a slide from the presentation. WARNING: Destructive operation.", "parameters": { "additionalProperties": false, "properties": { "slideId": { "description": "The node ID of the slide to delete", "maxLength": 50, "type": "string" } }, "required": ["slideId"], "type": "object" } },
+        "figma_set_slides_view_mode": { "description": "Toggle the Figma Slides viewport between grid view and single-slide view.", "parameters": { "additionalProperties": false, "properties": { "mode": { "description": "View mode", "enum": ["grid", "single-slide"], "type": "string" } }, "required": ["mode"], "type": "object" } },
+        "figma_browse_tokens": { "description": "Open an interactive browser to explore design tokens (variables) from a Figma file.", "parameters": { "additionalProperties": false, "properties": { "fileUrl": { "description": "Figma file URL. If not provided, uses the currently active file.", "format": "uri", "type": "string" } }, "type": "object" } },
+        "figma_audit_design_system": { "description": "Analyze the health and AI-readiness of a Figma file's design system. Produces a scored dashboard.", "parameters": { "additionalProperties": false, "properties": { "fileUrl": { "description": "Figma file URL. If not provided, uses the currently active file.", "format": "uri", "type": "string" } }, "type": "object" } },
+        "figma_watch_console": { "description": "Stream console logs in real-time for a specified duration (max 5 minutes).", "parameters": { "additionalProperties": false, "properties": { "duration": { "default": 30, "description": "How long to watch in seconds", "type": "number" }, "level": { "default": "all", "description": "Filter by log level", "enum": ["log", "info", "warn", "error", "debug", "all"], "type": "string" } }, "type": "object" } },
+        "figma_clear_console": { "description": "Clear the console log buffer.", "parameters": { "type": "object" } },
+        "figma_update_variable": { "description": "Update a single variable's value. For multiple updates, use figma_batch_update_variables instead (10-50x faster).", "parameters": { "additionalProperties": false, "properties": { "modeId": { "description": "The mode ID to update the value in (e.g., '1:0').", "type": "string" }, "value": { "description": "The new value. For COLOR: hex string like '#FF0000'. For FLOAT: number. For STRING: text. For BOOLEAN: true/false.", "type": ["string", "number", "boolean"] }, "variableId": { "description": "The variable ID to update (e.g., 'VariableID:123:456').", "type": "string" } }, "required": ["variableId", "modeId", "value"], "type": "object" } },
+        "figma_create_variable_collection": { "description": "Create an empty variable collection. To create a collection WITH variables and modes in one step, use figma_setup_design_tokens instead.", "parameters": { "additionalProperties": false, "properties": { "additionalModes": { "description": "Additional mode names to create.", "items": { "type": "string" }, "type": "array" }, "initialModeName": { "description": "Name for the initial mode (default mode is created automatically).", "type": "string" }, "name": { "description": "Name for the new collection (e.g., 'Brand Colors')", "type": "string" } }, "required": ["name"], "type": "object" } },
+        "figma_batch_create_variables": { "description": "Create multiple variables in one operation. Use instead of calling figma_create_variable repeatedly — up to 50x faster for bulk operations.", "parameters": { "additionalProperties": false, "properties": { "collectionId": { "description": "Collection ID to create all variables in (e.g., 'VariableCollectionId:123:456')", "type": "string" }, "variables": { "description": "Array of variables to create (1-100)", "items": { "additionalProperties": false, "properties": { "description": { "description": "Optional description", "type": "string" }, "name": { "description": "Variable name (e.g., 'primary-blue')", "type": "string" }, "resolvedType": { "description": "Variable type", "enum": ["COLOR", "FLOAT", "STRING", "BOOLEAN"], "type": "string" }, "valuesByMode": { "additionalProperties": { "type": ["string", "number", "boolean"] }, "description": "Values by mode ID.", "type": "object" } }, "required": ["name", "resolvedType"], "type": "object" }, "maxItems": 100, "minItems": 1, "type": "array" } }, "required": ["collectionId", "variables"], "type": "object" } },
+        "figma_batch_update_variables": { "description": "Update multiple variable values in one operation. Up to 50x faster for bulk updates.", "parameters": { "additionalProperties": false, "properties": { "updates": { "description": "Array of updates to apply (1-100)", "items": { "additionalProperties": false, "properties": { "modeId": { "description": "Mode ID (e.g., '1:0')", "type": "string" }, "value": { "description": "New value.", "type": ["string", "number", "boolean"] }, "variableId": { "description": "Variable ID (e.g., 'VariableID:123:456')", "type": "string" } }, "required": ["variableId", "modeId", "value"], "type": "object" }, "maxItems": 100, "minItems": 1, "type": "array" } }, "required": ["updates"], "type": "object" } },
+        "figma_get_design_system_summary": { "description": "Get a compact overview of the design system. Returns categories, component counts, and token collection names WITHOUT full details.", "parameters": { "additionalProperties": false, "properties": { "forceRefresh": { "default": false, "description": "Force refresh the cached data", "type": "boolean" } }, "type": "object" } },
+        "figma_search_components": { "description": "Search for components by name, category, or description. Returns paginated results with component keys for instantiation. Supports cross-file library search.", "parameters": { "additionalProperties": false, "properties": { "category": { "description": "Filter by category", "type": "string" }, "libraryFileKey": { "description": "File key of a published library to search in.", "type": "string" }, "libraryFileUrl": { "description": "URL of a published library file to search in.", "type": "string" }, "limit": { "default": 10, "description": "Maximum results to return (default: 10, max: 25)", "type": "number" }, "offset": { "default": 0, "description": "Offset for pagination", "type": "number" }, "query": { "default": "", "description": "Search query to match component names or descriptions", "type": "string" } }, "type": "object" } },
+        "figma_get_component_details": { "description": "Get full details for a specific component including all variants, properties, and keys needed for instantiation.", "parameters": { "additionalProperties": false, "properties": { "componentKey": { "description": "The component key (preferred for exact match)", "type": "string" }, "componentName": { "description": "The component name (used if key not provided)", "type": "string" } }, "type": "object" } },
+        "figma_get_token_values": { "description": "Get actual values for design tokens (colors, spacing, etc).", "parameters": { "additionalProperties": false, "properties": { "filter": { "description": "Filter token names", "type": "string" }, "limit": { "default": 50, "description": "Maximum tokens to return (default: 50)", "type": "number" }, "type": { "default": "all", "description": "Type of tokens to retrieve", "enum": ["colors", "spacing", "all"], "type": "string" } }, "type": "object" } },
+        "figma_set_description": { "description": "Set the description text on a component, component set, or style.", "parameters": { "additionalProperties": false, "properties": { "description": { "description": "The plain text description to set", "type": "string" }, "descriptionMarkdown": { "description": "Optional rich text description using markdown formatting", "type": "string" }, "nodeId": { "description": "The node ID of the component or style to update", "type": "string" } }, "required": ["nodeId", "description"], "type": "object" } },
+        "figma_add_component_property": { "description": "Add a new component property to a component or component set.", "parameters": { "additionalProperties": false, "properties": { "defaultValue": { "description": "Default value for the property.", "type": ["string", "number", "boolean"] }, "nodeId": { "description": "The component or component set node ID", "type": "string" }, "propertyName": { "description": "Name for the new property", "type": "string" }, "type": { "description": "Property type", "enum": ["BOOLEAN", "TEXT", "INSTANCE_SWAP", "VARIANT"], "type": "string" } }, "required": ["nodeId", "propertyName", "type", "defaultValue"], "type": "object" } },
+        "figma_edit_component_property": { "description": "Edit an existing component property.", "parameters": { "additionalProperties": false, "properties": { "newValue": { "additionalProperties": false, "properties": { "defaultValue": { "type": ["string", "number", "boolean"] }, "name": { "type": "string" }, "preferredValues": { "items": { "additionalProperties": false, "properties": { "key": { "type": "string" }, "type": { "enum": ["COMPONENT", "COMPONENT_SET"], "type": "string" } }, "required": ["type", "key"], "type": "object" }, "type": "array" } }, "type": "object" }, "nodeId": { "description": "The component or component set node ID", "type": "string" }, "propertyName": { "description": "The full property name with suffix", "type": "string" } }, "required": ["nodeId", "propertyName", "newValue"], "type": "object" } },
+        "figma_delete_component_property": { "description": "Delete a component property. Only works with BOOLEAN, TEXT, and INSTANCE_SWAP properties.", "parameters": { "additionalProperties": false, "properties": { "nodeId": { "description": "The component or component set node ID", "type": "string" }, "propertyName": { "description": "The full property name with suffix", "type": "string" } }, "required": ["nodeId", "propertyName"], "type": "object" } },
+        "figma_resize_node": { "description": "Resize a node to specific dimensions.", "parameters": { "additionalProperties": false, "properties": { "height": { "description": "New height in pixels", "type": "number" }, "nodeId": { "description": "The node ID to resize", "type": "string" }, "width": { "description": "New width in pixels", "type": "number" }, "withConstraints": { "default": true, "description": "Whether to apply child constraints during resize (default: true)", "type": "boolean" } }, "required": ["nodeId", "width", "height"], "type": "object" } },
+        "figma_move_node": { "description": "Move a node to a new position within its parent.", "parameters": { "additionalProperties": false, "properties": { "nodeId": { "description": "The node ID to move", "type": "string" }, "x": { "description": "New X position", "type": "number" }, "y": { "description": "New Y position", "type": "number" } }, "required": ["nodeId", "x", "y"], "type": "object" } },
+        "figma_set_fills": { "description": "Set the fill colors on a node.", "parameters": { "additionalProperties": false, "properties": { "fills": { "items": { "additionalProperties": false, "properties": { "color": { "description": "Hex color string", "type": "string" }, "opacity": { "description": "Opacity 0-1", "type": "number" }, "type": { "const": "SOLID", "type": "string" } }, "required": ["type", "color"], "type": "object" }, "type": "array" }, "nodeId": { "description": "The node ID to modify", "type": "string" } }, "required": ["nodeId", "fills"], "type": "object" } },
+        "figma_set_strokes": { "description": "Set the stroke (border) on a node.", "parameters": { "additionalProperties": false, "properties": { "nodeId": { "description": "The node ID to modify", "type": "string" }, "strokeWeight": { "description": "Stroke thickness in pixels", "type": "number" }, "strokes": { "items": { "additionalProperties": false, "properties": { "color": { "description": "Hex color string", "type": "string" }, "opacity": { "description": "Opacity 0-1", "type": "number" }, "type": { "const": "SOLID", "type": "string" } }, "required": ["type", "color"], "type": "object" }, "type": "array" } }, "required": ["nodeId", "strokes"], "type": "object" } },
+        "figma_clone_node": { "description": "Duplicate a node. The clone is placed at a slight offset from the original.", "parameters": { "additionalProperties": false, "properties": { "nodeId": { "description": "The node ID to clone", "type": "string" } }, "required": ["nodeId"], "type": "object" } },
+        "figma_rename_node": { "description": "Rename a node in the layer panel.", "parameters": { "additionalProperties": false, "properties": { "newName": { "description": "The new name for the node", "type": "string" }, "nodeId": { "description": "The node ID to rename", "type": "string" } }, "required": ["nodeId", "newName"], "type": "object" } },
+        "figma_set_text": { "description": "Set the text content of a text node. Optionally adjust font size.", "parameters": { "additionalProperties": false, "properties": { "fontSize": { "description": "Optional font size to set", "type": "number" }, "nodeId": { "description": "The text node ID", "type": "string" }, "text": { "description": "The new text content", "type": "string" } }, "required": ["nodeId", "text"], "type": "object" } },
+        "figma_create_child": { "description": "Create a new child node inside a parent container.", "parameters": { "additionalProperties": false, "properties": { "nodeType": { "description": "Type of node to create", "enum": ["RECTANGLE", "ELLIPSE", "FRAME", "TEXT", "LINE"], "type": "string" }, "parentId": { "description": "The parent node ID", "type": "string" }, "properties": { "additionalProperties": false, "properties": { "fills": { "items": { "additionalProperties": false, "properties": { "color": { "type": "string" }, "type": { "const": "SOLID", "type": "string" } }, "required": ["type", "color"], "type": "object" }, "type": "array" }, "height": { "type": "number" }, "name": { "type": "string" }, "text": { "type": "string" }, "width": { "type": "number" }, "x": { "type": "number" }, "y": { "type": "number" } }, "type": "object" } }, "required": ["parentId", "nodeType"], "type": "object" } },
+        "figma_lint_design": { "description": "Run accessibility (WCAG) and design quality checks on the current page or a specific node tree.", "parameters": { "additionalProperties": false, "properties": { "maxDepth": { "description": "Maximum tree depth to traverse (default: 10)", "type": "number" }, "maxFindings": { "description": "Maximum findings before stopping (default: 100)", "type": "number" }, "nodeId": { "description": "Node ID to lint (defaults to current page)", "type": "string" }, "rules": { "description": "Rule filter: ['all'], ['wcag'], ['design-system'], ['layout'], or specific rule IDs", "items": { "type": "string" }, "type": "array" } }, "type": "object" } },
+        "figma_get_file_data": { "description": "Get full file structure and document tree. WARNING: Can consume large amounts of tokens.", "parameters": { "additionalProperties": false, "properties": { "depth": { "default": 1, "description": "How many levels of children to include (default: 1, max: 3).", "maximum": 3, "minimum": 0, "type": "number" }, "enrich": { "description": "Set to true for file statistics, health metrics, design system audit. Default: false", "type": "boolean" }, "fileUrl": { "description": "Figma file URL.", "format": "uri", "type": "string" }, "nodeIds": { "description": "Specific node IDs to retrieve", "items": { "type": "string" }, "type": "array" }, "verbosity": { "default": "summary", "description": "Controls payload size: 'summary', 'standard', 'full'. Default: summary", "enum": ["summary", "standard", "full"], "type": "string" } }, "type": "object" } },
+        "figma_get_component_image": { "description": "Render a specific component or node as an image (PNG, JPG, SVG, PDF). Returns image URL valid for 30 days.", "parameters": { "additionalProperties": false, "properties": { "fileUrl": { "description": "Figma file URL.", "format": "uri", "type": "string" }, "format": { "default": "png", "description": "Image format (default: png)", "enum": ["png", "jpg", "svg", "pdf"], "type": "string" }, "nodeId": { "description": "Component node ID to render as image", "type": "string" }, "scale": { "default": 2, "description": "Image scale factor (0.01-4, default: 2)", "maximum": 4, "minimum": 0.01, "type": "number" } }, "required": ["nodeId"], "type": "object" } },
+        "figma_get_component_for_development": { "description": "Get component data optimized for high-fidelity UI implementation. Returns a deep component tree (depth 4) with design tokens, interaction states, sizing constraints, text behavior, and design annotations.", "parameters": { "additionalProperties": false, "properties": { "codebasePath": { "description": "Path to target codebase components directory.", "type": "string" }, "fileUrl": { "description": "Figma file URL.", "format": "uri", "type": "string" }, "includeImage": { "default": true, "description": "Include rendered image for visual reference (default: true)", "type": "boolean" }, "nodeId": { "description": "Component node ID to get data for", "type": "string" } }, "required": ["nodeId"], "type": "object" } },
+        "figma_get_file_for_plugin": { "description": "Get file data optimized for plugin development with filtered properties. Supports deeper tree traversal (max depth=5).", "parameters": { "additionalProperties": false, "properties": { "depth": { "default": 2, "description": "How many levels of children to include (default: 2, max: 5).", "maximum": 5, "minimum": 0, "type": "number" }, "fileUrl": { "description": "Figma file URL.", "format": "uri", "type": "string" }, "nodeIds": { "description": "Specific node IDs to retrieve", "items": { "type": "string" }, "type": "array" } }, "type": "object" } },
+        "figma_set_instance_properties": { "description": "Update component properties on a component instance. Use this instead of trying to edit text nodes directly when working with component instances.", "parameters": { "additionalProperties": false, "properties": { "nodeId": { "description": "ID of the INSTANCE node to update", "type": "string" }, "properties": { "additionalProperties": { "type": ["string", "boolean"] }, "description": "Properties to set. Keys are property names, values are strings for TEXT/VARIANT properties, booleans for BOOLEAN properties.", "type": "object" } }, "required": ["nodeId", "properties"], "type": "object" } },
+        "figma_get_design_system_kit": { "description": "PREFERRED TOOL for design system extraction — replaces separate figma_get_styles, figma_get_variables, and figma_get_component calls. Returns tokens, components, and styles in a single optimized response.", "parameters": { "additionalProperties": false, "properties": { "componentIds": { "description": "Optional list of specific component node IDs to include.", "items": { "type": "string" }, "type": "array" }, "fileKey": { "description": "Figma file key. If omitted, extracted from the current browser URL.", "type": "string" }, "format": { "default": "full", "description": "'full', 'summary', or 'compact'.", "enum": ["full", "summary", "compact"], "type": "string" }, "include": { "default": ["tokens", "components", "styles"], "description": "Which sections to include.", "items": { "enum": ["tokens", "components", "styles"], "type": "string" }, "type": "array" }, "includeImages": { "default": false, "description": "Include image URLs for components. Default false.", "type": "boolean" } }, "type": "object" } },
+        "figma_get_component_for_development_deep": { "description": "Get a deeply nested component tree with full visual properties, resolved design token names, instance references, prototype interactions, and annotations at every level. Uses the Desktop Bridge Plugin API for unlimited depth traversal.", "parameters": { "additionalProperties": false, "properties": { "depth": { "default": 10, "description": "Maximum tree depth to traverse (default: 10, max: 20).", "type": "number" }, "nodeId": { "description": "Component node ID to extract", "type": "string" } }, "required": ["nodeId"], "type": "object" } },
+        "figma_get_slide_content": { "description": "Get the content tree of a specific slide.", "parameters": { "additionalProperties": false, "properties": { "slideId": { "description": "The node ID of the slide", "maxLength": 50, "type": "string" } }, "required": ["slideId"], "type": "object" } },
+        "figma_get_slide_grid": { "description": "Get the 2D slide grid layout.", "parameters": { "type": "object" } },
+        "figma_get_slide_transition": { "description": "Get the current transition settings for a slide.", "parameters": { "additionalProperties": false, "properties": { "slideId": { "description": "The node ID of the slide", "maxLength": 50, "type": "string" } }, "required": ["slideId"], "type": "object" } },
+        "figma_get_focused_slide": { "description": "Get the slide currently focused in single-slide view.", "parameters": { "type": "object" } },
+        "figma_duplicate_slide": { "description": "Duplicate an existing slide.", "parameters": { "additionalProperties": false, "properties": { "slideId": { "description": "The node ID of the slide to duplicate", "maxLength": 50, "type": "string" } }, "required": ["slideId"], "type": "object" } },
+        "figma_reorder_slides": { "description": "Reorder slides by providing a new 2D array of slide IDs. WARNING: Destructive operation.", "parameters": { "additionalProperties": false, "properties": { "grid": { "description": "2D array of slide IDs representing the new order", "items": { "items": { "maxLength": 50, "type": "string" }, "maxItems": 50, "type": "array" }, "maxItems": 50, "type": "array" } }, "required": ["grid"], "type": "object" } },
+        "figma_set_slide_transition": { "description": "Set the transition effect for a slide.", "parameters": { "additionalProperties": false, "properties": { "curve": { "default": "EASE_IN_AND_OUT", "description": "Easing curve", "enum": ["LINEAR", "EASE_IN", "EASE_OUT", "EASE_IN_AND_OUT", "GENTLE", "QUICK", "BOUNCY", "SLOW"], "type": "string" }, "duration": { "default": 0.4, "description": "Duration in seconds (0.01 to 10)", "maximum": 10, "minimum": 0.01, "type": "number" }, "slideId": { "description": "The node ID of the slide", "maxLength": 50, "type": "string" }, "style": { "description": "Transition style", "enum": ["NONE", "DISSOLVE", "SLIDE_FROM_LEFT", "SLIDE_FROM_RIGHT", "SLIDE_FROM_TOP", "SLIDE_FROM_BOTTOM", "PUSH_FROM_LEFT", "PUSH_FROM_RIGHT", "PUSH_FROM_TOP", "PUSH_FROM_BOTTOM", "MOVE_FROM_LEFT", "MOVE_FROM_RIGHT", "MOVE_FROM_TOP", "MOVE_FROM_BOTTOM", "SLIDE_OUT_TO_LEFT", "SLIDE_OUT_TO_RIGHT", "SLIDE_OUT_TO_TOP", "SLIDE_OUT_TO_BOTTOM", "MOVE_OUT_TO_LEFT", "MOVE_OUT_TO_RIGHT", "MOVE_OUT_TO_TOP", "MOVE_OUT_TO_BOTTOM", "SMART_ANIMATE"], "type": "string" } }, "required": ["slideId", "style"], "type": "object" } },
+        "figma_skip_slide": { "description": "Toggle whether a slide is skipped during presentation mode.", "parameters": { "additionalProperties": false, "properties": { "skip": { "description": "True to skip the slide, false to include it", "type": "boolean" }, "slideId": { "description": "The node ID of the slide", "maxLength": 50, "type": "string" } }, "required": ["slideId", "skip"], "type": "object" } },
+        "figma_add_text_to_slide": { "description": "Add a new text element to a specific slide.", "parameters": { "additionalProperties": false, "properties": { "fontSize": { "default": 24, "description": "Font size in pixels", "maximum": 1000, "minimum": 1, "type": "number" }, "slideId": { "description": "The node ID of the slide", "maxLength": 50, "type": "string" }, "text": { "description": "The text content", "maxLength": 10000, "type": "string" }, "x": { "default": 100, "description": "X position", "type": "number" }, "y": { "default": 100, "description": "Y position", "type": "number" } }, "required": ["slideId", "text"], "type": "object" } },
+        "figma_add_shape_to_slide": { "description": "Add a rectangle or ellipse shape to a specific slide.", "parameters": { "additionalProperties": false, "properties": { "fillColor": { "default": "#CCCCCC", "description": "Hex color", "pattern": "^#[0-9a-fA-F]{6}$", "type": "string" }, "height": { "description": "Height in pixels", "maximum": 10000, "minimum": 1, "type": "number" }, "shapeType": { "description": "Shape type", "enum": ["RECTANGLE", "ELLIPSE"], "type": "string" }, "slideId": { "description": "The node ID of the slide", "maxLength": 50, "type": "string" }, "width": { "description": "Width in pixels", "maximum": 10000, "minimum": 1, "type": "number" }, "x": { "description": "X position", "type": "number" }, "y": { "description": "Y position", "type": "number" } }, "required": ["slideId", "shapeType", "x", "y", "width", "height"], "type": "object" } },
+        "figma_focus_slide": { "description": "Navigate to and focus a specific slide in single-slide view.", "parameters": { "additionalProperties": false, "properties": { "slideId": { "description": "The node ID of the slide to focus", "maxLength": 50, "type": "string" } }, "required": ["slideId"], "type": "object" } },
+        "figjam_create_sticky": { "description": "Create a sticky note on a FigJam board.", "parameters": { "additionalProperties": false, "properties": { "color": { "description": "Sticky color", "enum": ["YELLOW", "BLUE", "GREEN", "PINK", "ORANGE", "PURPLE", "RED", "LIGHT_GRAY", "GRAY"], "type": "string" }, "text": { "description": "Text content for the sticky note", "maxLength": 5000, "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" } }, "required": ["text"], "type": "object" } },
+        "figjam_create_stickies": { "description": "Batch create multiple sticky notes on a FigJam board (max 200).", "parameters": { "additionalProperties": false, "properties": { "stickies": { "description": "Array of sticky note specifications (max 200)", "items": { "additionalProperties": false, "properties": { "color": { "enum": ["YELLOW", "BLUE", "GREEN", "PINK", "ORANGE", "PURPLE", "RED", "LIGHT_GRAY", "GRAY"], "type": "string" }, "text": { "maxLength": 5000, "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" } }, "required": ["text"], "type": "object" }, "maxItems": 200, "type": "array" } }, "required": ["stickies"], "type": "object" } },
+        "figjam_create_connector": { "description": "Connect two nodes with a connector line in FigJam.", "parameters": { "additionalProperties": false, "properties": { "endNodeId": { "description": "Node ID of the end element", "type": "string" }, "label": { "description": "Optional text label on the connector", "maxLength": 5000, "type": "string" }, "startNodeId": { "description": "Node ID of the start element", "type": "string" } }, "required": ["startNodeId", "endNodeId"], "type": "object" } },
+        "figjam_create_shape_with_text": { "description": "Create a labeled shape on a FigJam board.", "parameters": { "additionalProperties": false, "properties": { "shapeType": { "description": "Shape type", "enum": ["ROUNDED_RECTANGLE", "DIAMOND", "ELLIPSE", "TRIANGLE_UP", "TRIANGLE_DOWN", "PARALLELOGRAM_RIGHT", "PARALLELOGRAM_LEFT", "ENG_DATABASE", "ENG_QUEUE", "ENG_FILE", "ENG_FOLDER"], "type": "string" }, "text": { "maxLength": 5000, "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" } }, "type": "object" } },
+        "figjam_create_table": { "description": "Create a table on a FigJam board.", "parameters": { "additionalProperties": false, "properties": { "columns": { "maximum": 50, "minimum": 1, "type": "number" }, "data": { "items": { "items": { "maxLength": 5000, "type": "string" }, "type": "array" }, "type": "array" }, "rows": { "maximum": 100, "minimum": 1, "type": "number" }, "x": { "type": "number" }, "y": { "type": "number" } }, "required": ["rows", "columns"], "type": "object" } },
+        "figjam_create_code_block": { "description": "Create a code block on a FigJam board.", "parameters": { "additionalProperties": false, "properties": { "code": { "maxLength": 50000, "type": "string" }, "language": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" } }, "required": ["code"], "type": "object" } },
+        "figjam_auto_arrange": { "description": "Arrange nodes on a FigJam board in a grid, horizontal row, or vertical column layout.", "parameters": { "additionalProperties": false, "properties": { "columns": { "description": "Number of columns for grid layout", "type": "number" }, "layout": { "default": "grid", "description": "Layout type", "enum": ["grid", "horizontal", "vertical"], "type": "string" }, "nodeIds": { "description": "Array of node IDs to arrange (max 500)", "items": { "type": "string" }, "maxItems": 500, "type": "array" }, "spacing": { "default": 40, "description": "Spacing between nodes in pixels", "type": "number" } }, "required": ["nodeIds"], "type": "object" } },
+        "figjam_get_board_contents": { "description": "Read all content from a FigJam board.", "parameters": { "additionalProperties": false, "properties": { "maxNodes": { "default": 500, "maximum": 1000, "minimum": 1, "type": "number" }, "nodeTypes": { "items": { "enum": ["STICKY", "SHAPE_WITH_TEXT", "CONNECTOR", "TABLE", "CODE_BLOCK", "SECTION", "FRAME", "TEXT"], "type": "string" }, "type": "array" } }, "type": "object" } },
+        "figjam_get_connections": { "description": "Read the connection graph from a FigJam board.", "parameters": { "type": "object" } },
+        "token_browser_refresh": { "description": "Refresh token data (called from MCP App UI)", "parameters": { "additionalProperties": false, "properties": { "fileUrl": { "format": "uri", "type": "string" } }, "type": "object" } },
+        "ds_dashboard_refresh": { "description": "Refresh dashboard data (called from MCP App UI)", "parameters": { "additionalProperties": false, "properties": { "fileUrl": { "format": "uri", "type": "string" } }, "type": "object" } }
+      }
+    },
+    "claude_ai_Figma": {
+      "tools": {
+        "get_design_context": { "status": "unavailable" },
+        "get_variable_defs": { "status": "unavailable" },
+        "get_metadata": { "status": "unavailable" },
+        "get_screenshot": { "status": "unavailable" },
+        "get_code_connect_map": { "status": "unavailable" },
+        "get_code_connect_suggestions": { "status": "unavailable" },
+        "add_code_connect_map": { "status": "unavailable" },
+        "send_code_connect_mappings": { "status": "unavailable" }
+      }
+    }
+  }
+}

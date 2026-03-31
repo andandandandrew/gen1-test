@@ -1,9 +1,8 @@
 /* Generated from Figma. */
 
 import React from 'react';
-import { View } from 'react-native';
 import type { Meta, StoryObj } from '@storybook/react';
-import { Button } from './Button';
+import { Button } from '.';
 
 const parityReport = {
   score: 92,
@@ -57,18 +56,18 @@ const parityReport = {
     { figma: null, code: 'className', status: 'code-only (RN pattern)' },
   ],
   tokenAudit: [
-    { token: 'color-button-primary-bg', class: 'bg-color-button-primary-bg', status: 'ok' },
-    { token: 'color-button-primary-bg-hover', class: 'active:bg-color-button-primary-bg-hover', status: 'ok' },
-    { token: 'color-button-primary-content', class: 'text-color-button-primary-content', status: 'ok' },
-    { token: 'color-button-secondary-bg', class: 'bg-color-button-secondary-bg', status: 'ok' },
-    { token: 'color-button-secondary-bg-hover', class: 'active:bg-color-button-secondary-bg-hover', status: 'ok' },
-    { token: 'color-button-secondary-content', class: 'text-color-button-secondary-content', status: 'ok' },
-    { token: 'color-button-secondary-stroke', class: 'border-color-button-secondary-stroke', status: 'ok' },
-    { token: 'color-button-destructive-bg', class: 'bg-color-button-destructive-bg', status: 'ok' },
-    { token: 'color-button-destructive-bg-hover', class: 'active:bg-color-button-destructive-bg-hover', status: 'ok' },
-    { token: 'color-button-destructive-content', class: 'text-color-button-destructive-content', status: 'ok' },
-    { token: 'color-base-bg-disabled', class: 'bg-color-base-bg-disabled', status: 'ok' },
-    { token: 'color-base-content-disabled', class: 'text-color-base-content-disabled', status: 'ok' },
+    { token: 'color-button-primary-bg', class: 'bg-button-primary-bg', status: 'ok' },
+    { token: 'color-button-primary-bg-hover', class: 'active:bg-button-primary-bg-hover', status: 'ok' },
+    { token: 'color-button-primary-content', class: 'text-button-primary-content', status: 'ok' },
+    { token: 'color-button-secondary-bg', class: 'bg-button-secondary-bg', status: 'ok' },
+    { token: 'color-button-secondary-bg-hover', class: 'active:bg-button-secondary-bg-hover', status: 'ok' },
+    { token: 'color-button-secondary-content', class: 'text-button-secondary-content', status: 'ok' },
+    { token: 'color-button-secondary-stroke', class: 'border-button-secondary-stroke', status: 'ok' },
+    { token: 'color-button-destructive-bg', class: 'bg-button-destructive-bg', status: 'ok' },
+    { token: 'color-button-destructive-bg-hover', class: 'active:bg-button-destructive-bg-hover', status: 'ok' },
+    { token: 'color-button-destructive-content', class: 'text-button-destructive-content', status: 'ok' },
+    { token: 'color-base-bg-disabled', class: 'bg-base-bg-disabled', status: 'ok' },
+    { token: 'color-base-content-disabled', class: 'text-base-content-disabled', status: 'ok' },
   ],
 };
 
@@ -88,7 +87,7 @@ export default meta;
 type Story = StoryObj<typeof Button>;
 
 const IconStub = ({ size, color }: { size: number; color: string }) => (
-  <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />
+  <span style={{ display: 'inline-block', width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />
 );
 
 export const Default: Story = {
@@ -101,26 +100,27 @@ export const Default: Story = {
 
 export const AllVariants: Story = {
   render: () => (
-    <View className="gap-sizes-spacing-6 p-sizes-spacing-4">
+    <div className="flex flex-col gap-6 p-4">
       {(
         ['primary', 'brand-primary', 'secondary', 'ghost', 'destructive', 'destructive-ghost'] as const
       ).map((appearance) => (
-        <View key={appearance} className="gap-sizes-spacing-3">
-          <View className="flex-row gap-sizes-spacing-3 items-center">
+        <div key={appearance} className="flex flex-col gap-3">
+          <div className="text-[12px] font-mono text-base-content-muted uppercase tracking-wide">{appearance}</div>
+          <div className="flex flex-row gap-3 items-center">
             {(['large', 'default', 'small'] as const).map((size) => (
               <Button
                 key={`${appearance}-${size}`}
                 appearance={appearance}
                 size={size}
-                label={appearance}
+                label="{Label}"
                 iconLeft={IconStub}
                 iconRight={IconStub}
               />
             ))}
-          </View>
-        </View>
+          </div>
+        </div>
       ))}
-    </View>
+    </div>
   ),
 };
 
@@ -161,6 +161,6 @@ export const DestructiveGhost: Story = {
 export const CustomClassName: Story = {
   args: {
     label: 'Custom styled',
-    className: 'border-2 border-color-status-danger-500',
+    className: 'border-2 border-status-danger-500',
   },
 };

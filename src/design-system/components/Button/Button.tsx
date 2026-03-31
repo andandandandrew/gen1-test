@@ -1,27 +1,28 @@
 /* Generated from Figma. From Figma node 1259:9171. */
 
 import React from 'react';
-import { Pressable, Text, View, type PressableProps } from 'react-native';
-import { cva, type VariantProps } from 'class-variance-authority';
+import { type PressableProps } from 'react-native';
+import { Pressable, Text, View } from 'uniwind/components';
+import { cva } from 'class-variance-authority';
 import { cn } from '@ds/utils/cn';
 
 const buttonVariants = cva(
-  'flex-row items-center justify-center rounded-sizes-border-radius-rounded-lg',
+  'flex-row items-center justify-center rounded-border-radius-rounded-lg',
   {
     variants: {
       appearance: {
-        primary: 'bg-color-button-primary-bg active:bg-color-button-primary-bg-hover',
-        'brand-primary': 'bg-color-button-primary-bg active:bg-color-button-primary-bg-hover',
+        primary: 'bg-button-primary-bg active:bg-button-primary-bg-hover',
+        'brand-primary': 'bg-button-primary-bg active:bg-button-primary-bg-hover',
         secondary:
-          'border border-color-button-secondary-stroke bg-color-button-secondary-bg active:bg-color-button-secondary-bg-hover',
-        ghost: 'bg-transparent active:bg-color-base-bg-3',
-        destructive: 'bg-color-button-destructive-bg active:bg-color-button-destructive-bg-hover',
-        'destructive-ghost': 'bg-transparent active:bg-color-status-danger-100',
+          'border border-button-secondary-stroke bg-button-secondary-bg active:bg-button-secondary-bg-hover',
+        ghost: 'bg-transparent active:bg-base-bg-3',
+        destructive: 'bg-button-destructive-bg active:bg-button-destructive-bg-hover',
+        'destructive-ghost': 'bg-transparent active:bg-status-danger-100',
       },
       size: {
-        large: 'h-[48px] px-sizes-spacing-5 gap-sizes-spacing-2-5',
-        default: 'h-[40px] px-sizes-spacing-4 gap-sizes-spacing-2-5',
-        small: 'h-[32px] px-sizes-spacing-3 gap-sizes-spacing-2',
+        large: 'h-[48px] px-spacing-5 gap-spacing-2-5',
+        default: 'h-[40px] px-spacing-4 gap-spacing-2-5',
+        small: 'h-[32px] px-spacing-3 gap-spacing-2',
       },
     },
     defaultVariants: {
@@ -31,20 +32,20 @@ const buttonVariants = cva(
   }
 );
 
-const labelVariants = cva('font-saans font-medium', {
+const labelVariants = cva('font-medium', {
   variants: {
     appearance: {
-      primary: 'text-color-button-primary-content',
-      'brand-primary': 'text-color-button-primary-content',
-      secondary: 'text-color-button-secondary-content',
-      ghost: 'text-color-button-secondary-content',
-      destructive: 'text-color-button-destructive-content',
-      'destructive-ghost': 'text-color-button-destructive-bg',
+      primary: 'text-button-primary-content',
+      'brand-primary': 'text-button-primary-content',
+      secondary: 'text-button-secondary-content',
+      ghost: 'text-button-secondary-content',
+      destructive: 'text-button-destructive-content',
+      'destructive-ghost': 'text-button-destructive-bg',
     },
     size: {
-      large: 'text-body-md leading-body-md',
-      default: 'text-body-md leading-body-md',
-      small: 'text-body-sm leading-body-sm',
+      large: 'text-[16px] leading-[20px]',
+      default: 'text-[16px] leading-[20px]',
+      small: 'text-[14px] leading-[16px]',
     },
   },
   defaultVariants: {
@@ -115,7 +116,7 @@ export function Button({
       disabled={disabled}
       className={cn(
         buttonVariants({ appearance: disabled ? undefined : appearance, size }),
-        disabled && 'bg-color-base-bg-disabled',
+        disabled && 'bg-base-bg-disabled',
         className
       )}
       {...pressableProps}
@@ -131,7 +132,7 @@ export function Button({
             appearance: disabled ? undefined : appearance,
             size,
           }),
-          disabled && 'text-color-base-content-disabled'
+          disabled && 'text-base-content-disabled'
         )}
       >
         {label}
